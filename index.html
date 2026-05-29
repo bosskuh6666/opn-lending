@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OPN Lending - DeFi Lending Protocol on OPN Chain</title>
+    <script src="https://cdn.jsdelivr.net/npm/ethers@6.9.0/dist/ethers.umd.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #0a0a0f;
+            color: #e4e4e7;
+            min-height: 100vh;
+        }
+        .container { max-width: 1200px; margin: 0 auto; padding: 20px; }
+        
+        /* Header */
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 20px 0;
+            border-bottom: 1px solid #1f1f2e;
+            margin-bottom: 40px;
+        }
+        .logo {
+            font-size: 24px;
+            font-weight: 700;
+            background: linear-gradient(135deg, #6366f1, #8b5cf6);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .logo span { font-weight: 400; opacity: 0.7; }
+        #connectBtn {
+            background: linear-gradient(135deg, #6366f1, #8b5cf6);
+            border: none;
+            color: white;
+            padding: 12px 24px;
+            border-radius: 12px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: opacity 0.2s;
+        }
+        #connectBtn:hover { opacity: 0.9; }
+        #connectBtn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+        /* Stats */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 16px;
+            margin-bottom: 40px;
+        }
+        .stat-card {
+            background: #13131f;
+            border: 1px solid #1f1f2e;
+            border-radius: 16px;
+            padding: 24px;
+        }
+        .stat-label { font-size: 13px; color: #71717a; margin-bottom: 8px; }
+        .stat-value { font-size: 24px; font-weight: 700; }
+        .stat-value.green { color: #4ade80; }
+        .stat-value.purple { color: #a78bfa; }
+
+        /* Markets */
+        .section-title {
+            font-size: 20px;
+            font-weight: 600;
+            margin-bottom: 20px;
+        }
+        .markets-table {
+            width: 100%;
+            background: #13131f;
+            border: 1px solid #1f1f2e;
+            border-radius: 16px;
+            overflow: hidden;
+            margin-bottom: 40px;
+        }
+        .markets-table table { width: 100%; border-collapse: collapse; }
+        .markets-table th {
+            text-align: left;
+            padding: 16px 20px;
+            font-size: 12px;
+            color: #71717a;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            border-bottom: 1px solid #1f1f2e;
+        }
+        .markets-table td {
+            padding: 16px 20px;
+            font-size: 14px;
+            border-bottom: 1px solid #1f1f2e;
+        }
+        .markets-table tr:last-child td { border-bottom: none; }
+        .token-name {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-weight: 600;
+        }
+        .token-icon {
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            background: #1f1f2e;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 14px;
+        }
+        .rate { color: #4ade80; }
+        .rate.borrow { color: #f97316; }
+
+        /* Action Panel */
+        .action-panel {
+            background: #13131f;
+            border: 1px solid #1f1f2e;
+            border-radius: 16px;
+            padding: 32px;
+            margin-bottom: 40px;
+        }
+        .action-tabs {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 24px;
+        }
+        .action-tab {
+            padding: 10px 20px;
+            border-radius: 8px;
+            border: 1px solid #1f1f2e;
+            background: transparent;
+            color: #71717a;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 500;
+            transition: all 0.2s;
+        }
+        .action-tab.active {
+            background: #6366f1;
+            color: white;
+            border-color: #6366f1;
+        }
+        .input-group {
+            margin-bottom: 20px;
+        }
+        .input-group label {
+            display: block;
+            font-size: 13px;
+            color: #71717a;
+            margin-bottom: 8px;
+        }
+        .input-row {
+            display: flex;
+            gap: 12px;
+        }
+        .input-group input, .input-group select {
+            width: 100%;
+            padding: 14px 16px;
+            background: #0a0a0f;
+            border: 1px solid #1f1f2e;
+            border-radius: 10px;
+            color: #e4e4e7;
+            font-size: 16px;
+            outline: none;
+        }
+        .input-group input:focus, .input-group select:focus {
+            border-color: #6366f1;
+        }
+        .input-group select { cursor: pointer; }
+        .action-btn {
+            width: 100%;
+            padding: 16px;
+            border-radius: 12px;
+            border: none;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: opacity 0.2s;
+        }
+        .action-btn.supply { background: linear-gradient(135deg, #4ade80, #22c55e); color: #0a0a0f; }
+        .action-btn.borrow { background: linear-gradient(135deg, #f97316, #ea580c); color: white; }
+        .action-btn.withdraw { background: linear-gradient(135deg, #6366f1, #8b5cf6); color: white; }
+        .action-btn.repay { background: linear-gradient(135deg, #06b6d4, #0891b2); color: white; }
+        .action-btn:hover { opacity: 0.9; }
+        .action-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+        /* User Position */
+        .position-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+            margin-bottom: 40px;
+        }
+        .position-card {
+            background: #13131f;
+            border: 1px solid #1f1f2e;
+            border-radius: 16px;
+            padding: 24px;
+        }
+        .position-card h3 {
+            font-size: 14px;
+            color: #71717a;
+            margin-bottom: 16px;
+        }
+        .position-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 8px 0;
+            font-size: 14px;
+        }
+
+        /* Status */
+        #status {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            padding: 12px 20px;
+            background: #13131f;
+            border: 1px solid #1f1f2e;
+            border-radius: 10px;
+            font-size: 13px;
+            display: none;
+            z-index: 100;
+        }
+        #status.show { display: block; }
+        #status.success { border-color: #4ade80; color: #4ade80; }
+        #status.error { border-color: #ef4444; color: #ef4444; }
+
+        /* Footer */
+        footer {
+            text-align: center;
+            padding: 40px 0;
+            color: #71717a;
+            font-size: 13px;
+            border-top: 1px solid #1f1f2e;
+        }
+        footer a { color: #6366f1; text-decoration: none; }
+
+        @media (max-width: 768px) {
+            .position-grid { grid-template-columns: 1fr; }
+            .input-row { flex-direction: column; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <div class="logo">OPN Lending <span>Protocol</span></div>
+            <button id="connectBtn" onclick="connectWallet()">Connect Wallet</button>
+        </header>
+
+        <!-- Protocol Stats -->
+        <div class="stats-grid">
+            <div class="stat-card">
+                <div class="stat-label">Total Value Locked</div>
+                <div class="stat-value" id="tvl">$0.00</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Total Borrowed</div>
+                <div class="stat-value purple" id="totalBorrowed">$0.00</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Markets</div>
+                <div class="stat-value">3</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Your Health Factor</div>
+                <div class="stat-value green" id="healthFactor">-</div>
+            </div>
+        </div>
+
+        <!-- Markets Table -->
+        <h2 class="section-title">Markets</h2>
+        <div class="markets-table">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Asset</th>
+                        <th>Total Supply</th>
+                        <th>Total Borrow</th>
+                        <th>Supply APY</th>
+                        <th>Borrow APY</th>
+                        <th>Utilization</th>
+                    </tr>
+                </thead>
+                <tbody id="marketsBody">
+                    <tr>
+                        <td><div class="token-name"><div class="token-icon">$</div>USDC</div></td>
+                        <td id="usdc-supply">-</td>
+                        <td id="usdc-borrow">-</td>
+                        <td class="rate" id="usdc-supply-apy">-</td>
+                        <td class="rate borrow" id="usdc-borrow-apy">-</td>
+                        <td id="usdc-util">-</td>
+                    </tr>
+                    <tr>
+                        <td><div class="token-name"><div class="token-icon">E</div>WETH</div></td>
+                        <td id="weth-supply">-</td>
+                        <td id="weth-borrow">-</td>
+                        <td class="rate" id="weth-supply-apy">-</td>
+                        <td class="rate borrow" id="weth-borrow-apy">-</td>
+                        <td id="weth-util">-</td>
+                    </tr>
+                    <tr>
+                        <td><div class="token-name"><div class="token-icon">O</div>wOPN</div></td>
+                        <td id="wopn-supply">-</td>
+                        <td id="wopn-borrow">-</td>
+                        <td class="rate" id="wopn-supply-apy">-</td>
+                        <td class="rate borrow" id="wopn-borrow-apy">-</td>
+                        <td id="wopn-util">-</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Action Panel -->
+        <h2 class="section-title">Interact</h2>
+        <div class="action-panel">
+            <div class="action-tabs">
+                <button class="action-tab active" onclick="setAction('supply')">Supply</button>
+                <button class="action-tab" onclick="setAction('withdraw')">Withdraw</button>
+                <button class="action-tab" onclick="setAction('borrow')">Borrow</button>
+                <button class="action-tab" onclick="setAction('repay')">Repay</button>
+            </div>
+            <div class="input-group">
+                <label>Asset</label>
+                <select id="assetSelect">
+                    <option value="0x61c1380aD54097Dbd36ECD94074454A6b9EaaEFE">USDC</option>
+                    <option value="0x648859da0De17e92796F962b532A331929147f57">WETH</option>
+                    <option value="0x49c7d14Cedf64f30e301fcb154d1C5F46B4223DA">wOPN</option>
+                </select>
+            </div>
+            <div class="input-group">
+                <label>Amount</label>
+                <input type="number" id="amountInput" placeholder="0.0" step="any">
+            </div>
+            <button class="action-btn supply" id="actionBtn" onclick="executeAction()">Supply</button>
+        </div>
+
+        <!-- User Position -->
+        <h2 class="section-title">Your Position</h2>
+        <div class="position-grid">
+            <div class="position-card">
+                <h3>Supplied</h3>
+                <div id="userSupplied">
+                    <div class="position-item"><span>Connect wallet to view</span></div>
+                </div>
+            </div>
+            <div class="position-card">
+                <h3>Borrowed</h3>
+                <div id="userBorrowed">
+                    <div class="position-item"><span>Connect wallet to view</span></div>
+                </div>
+            </div>
+        </div>
+
+        <footer>
+            <p>OPN Lending Protocol - Built on <a href="https://chain.iopn.io" target="_blank">OPN Chain</a></p>
+            <p style="margin-top: 8px;">
+                <a href="https://testnet.iopn.tech/address/0xeCA4635b6f53d18944B247828770c33f28720bFE" target="_blank">View Contract on Explorer</a>
+            </p>
+        </footer>
+    </div>
+
+    <div id="status"></div>
+
+    <script>
+        // Contract addresses
+        const CONTRACTS = {
+            lendingPool: '0xeCA4635b6f53d18944B247828770c33f28720bFE',
+            priceOracle: '0x9A1AfE3e2E5d30Da468ECA438C67970997864e22',
+            interestRateModel: '0x5C417bBEb6dD26F5DF2B236D408F47dFb5dE9897',
+            usdc: '0x61c1380aD54097Dbd36ECD94074454A6b9EaaEFE',
+            weth: '0x648859da0De17e92796F962b532A331929147f57',
+            wopn: '0x49c7d14Cedf64f30e301fcb154d1C5F46B4223DA'
+        };
+
+        const RPC_URL = 'https://testnet-rpc.iopn.tech';
+        const CHAIN_ID = 984;
+
+        // ABIs (minimal)
+        const POOL_ABI = [
+            'function deposit(address asset, uint256 amount) external',
+            'function withdraw(address asset, uint256 amount) external',
+            'function borrow(address asset, uint256 amount) external',
+            'function repay(address asset, uint256 amount) external',
+            'function getMarketData(address asset) external view returns (uint256 totalDeposits, uint256 totalBorrows, uint256 utilizationRate, uint256 supplyRate, uint256 borrowRate)',
+            'function getHealthFactor(address user) external view returns (uint256)',
+            'function userAccounts(address asset, address user) external view returns (uint256 deposited, uint256 borrowed, uint256 borrowIndex)',
+            'function getBorrowBalance(address asset, address user) external view returns (uint256)'
+        ];
+
+        const ERC20_ABI = [
+            'function approve(address spender, uint256 amount) external returns (bool)',
+            'function allowance(address owner, address spender) external view returns (uint256)',
+            'function balanceOf(address account) external view returns (uint256)',
+            'function mint(address to, uint256 amount) external'
+        ];
+
+        const ORACLE_ABI = [
+            'function getPrice(address asset) external view returns (uint256)'
+        ];
+
+        let provider, signer, userAddress;
+        let currentAction = 'supply';
+
+        // Initialize read-only provider
+        const readProvider = new ethers.JsonRpcProvider(RPC_URL);
+
+        async function connectWallet() {
+            if (!window.ethereum) {
+                showStatus('Please install MetaMask', 'error');
+                return;
+            }
+            try {
+                provider = new ethers.BrowserProvider(window.ethereum);
+                
+                // Switch to OPN Chain
+                try {
+                    await window.ethereum.request({
+                        method: 'wallet_switchEthereumChain',
+                        params: [{ chainId: '0x3d8' }]
+                    });
+                } catch (switchError) {
+                    if (switchError.code === 4902) {
+                        await window.ethereum.request({
+                            method: 'wallet_addEthereumChain',
+                            params: [{
+                                chainId: '0x3d8',
+                                chainName: 'OPN Testnet',
+                                nativeCurrency: { name: 'Test OPN', symbol: 'OPN', decimals: 18 },
+                                rpcUrls: [RPC_URL],
+                                blockExplorerUrls: ['https://testnet.iopn.tech']
+                            }]
+                        });
+                    }
+                }
+
+                signer = await provider.getSigner();
+                userAddress = await signer.getAddress();
+                document.getElementById('connectBtn').textContent = userAddress.slice(0, 6) + '...' + userAddress.slice(-4);
+                
+                showStatus('Wallet connected', 'success');
+                await loadUserPosition();
+            } catch (err) {
+                showStatus('Connection failed: ' + err.message, 'error');
+            }
+        }
+
+        async function loadMarketData() {
+            const pool = new ethers.Contract(CONTRACTS.lendingPool, POOL_ABI, readProvider);
+            const oracle = new ethers.Contract(CONTRACTS.priceOracle, ORACLE_ABI, readProvider);
+
+            const markets = [
+                { key: 'usdc', addr: CONTRACTS.usdc, symbol: 'USDC', price: 0 },
+                { key: 'weth', addr: CONTRACTS.weth, symbol: 'WETH', price: 0 },
+                { key: 'wopn', addr: CONTRACTS.wopn, symbol: 'wOPN', price: 0 }
+            ];
+
+            let totalTVL = 0, totalBorrow = 0;
+
+            for (const m of markets) {
+                try {
+                    const [data, price] = await Promise.all([
+                        pool.getMarketData(m.addr),
+                        oracle.getPrice(m.addr)
+                    ]);
+
+                    m.price = Number(ethers.formatEther(price));
+                    const supply = Number(ethers.formatEther(data.totalDeposits));
+                    const borrow = Number(ethers.formatEther(data.totalBorrows));
+                    const util = Number(ethers.formatEther(data.utilizationRate)) * 100;
+                    const supplyAPY = Number(ethers.formatEther(data.supplyRate)) * 100;
+                    const borrowAPY = Number(ethers.formatEther(data.borrowRate)) * 100;
+
+                    document.getElementById(`${m.key}-supply`).textContent = `${supply.toFixed(2)} ${m.symbol}`;
+                    document.getElementById(`${m.key}-borrow`).textContent = `${borrow.toFixed(2)} ${m.symbol}`;
+                    document.getElementById(`${m.key}-supply-apy`).textContent = `${supplyAPY.toFixed(2)}%`;
+                    document.getElementById(`${m.key}-borrow-apy`).textContent = `${borrowAPY.toFixed(2)}%`;
+                    document.getElementById(`${m.key}-util`).textContent = `${util.toFixed(1)}%`;
+
+                    totalTVL += supply * m.price;
+                    totalBorrow += borrow * m.price;
+                } catch (e) {
+                    console.error(`Error loading ${m.key}:`, e);
+                }
+            }
+
+            document.getElementById('tvl').textContent = `$${totalTVL.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}`;
+            document.getElementById('totalBorrowed').textContent = `$${totalBorrow.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}`;
+        }
+
+        async function loadUserPosition() {
+            if (!userAddress) return;
+            const pool = new ethers.Contract(CONTRACTS.lendingPool, POOL_ABI, readProvider);
+            const oracle = new ethers.Contract(CONTRACTS.priceOracle, ORACLE_ABI, readProvider);
+
+            const assets = [
+                { addr: CONTRACTS.usdc, symbol: 'USDC' },
+                { addr: CONTRACTS.weth, symbol: 'WETH' },
+                { addr: CONTRACTS.wopn, symbol: 'wOPN' }
+            ];
+
+            let suppliedHTML = '', borrowedHTML = '';
+
+            for (const a of assets) {
+                try {
+                    const account = await pool.userAccounts(a.addr, userAddress);
+                    const deposited = Number(ethers.formatEther(account.deposited));
+                    const borrowed = Number(ethers.formatEther(account.borrowed));
+
+                    if (deposited > 0) {
+                        suppliedHTML += `<div class="position-item"><span>${a.symbol}</span><span>${deposited.toFixed(4)}</span></div>`;
+                    }
+                    if (borrowed > 0) {
+                        borrowedHTML += `<div class="position-item"><span>${a.symbol}</span><span>${borrowed.toFixed(4)}</span></div>`;
+                    }
+                } catch (e) {}
+            }
+
+            document.getElementById('userSupplied').innerHTML = suppliedHTML || '<div class="position-item"><span>No supplies</span></div>';
+            document.getElementById('userBorrowed').innerHTML = borrowedHTML || '<div class="position-item"><span>No borrows</span></div>';
+
+            // Health factor
+            try {
+                const hf = await pool.getHealthFactor(userAddress);
+                const hfNum = Number(ethers.formatEther(hf));
+                document.getElementById('healthFactor').textContent = hfNum > 1000000 ? '∞' : hfNum.toFixed(2);
+            } catch (e) {
+                document.getElementById('healthFactor').textContent = '∞';
+            }
+        }
+
+        function setAction(action) {
+            currentAction = action;
+            document.querySelectorAll('.action-tab').forEach(t => t.classList.remove('active'));
+            event.target.classList.add('active');
+            
+            const btn = document.getElementById('actionBtn');
+            btn.className = `action-btn ${action}`;
+            btn.textContent = action.charAt(0).toUpperCase() + action.slice(1);
+        }
+
+        async function executeAction() {
+            if (!signer) {
+                showStatus('Connect wallet first', 'error');
+                return;
+            }
+
+            const asset = document.getElementById('assetSelect').value;
+            const amount = document.getElementById('amountInput').value;
+            if (!amount || amount <= 0) {
+                showStatus('Enter a valid amount', 'error');
+                return;
+            }
+
+            const amountWei = ethers.parseEther(amount);
+            const pool = new ethers.Contract(CONTRACTS.lendingPool, POOL_ABI, signer);
+            const token = new ethers.Contract(asset, ERC20_ABI, signer);
+
+            try {
+                document.getElementById('actionBtn').disabled = true;
+
+                if (currentAction === 'supply' || currentAction === 'repay') {
+                    // Check allowance
+                    const allowance = await token.allowance(userAddress, CONTRACTS.lendingPool);
+                    if (allowance < amountWei) {
+                        showStatus('Approving token...', 'success');
+                        const approveTx = await token.approve(CONTRACTS.lendingPool, ethers.MaxUint256);
+                        await approveTx.wait();
+                    }
+                }
+
+                showStatus(`Executing ${currentAction}...`, 'success');
+                let tx;
+                switch (currentAction) {
+                    case 'supply': tx = await pool.deposit(asset, amountWei); break;
+                    case 'withdraw': tx = await pool.withdraw(asset, amountWei); break;
+                    case 'borrow': tx = await pool.borrow(asset, amountWei); break;
+                    case 'repay': tx = await pool.repay(asset, amountWei); break;
+                }
+
+                await tx.wait();
+                showStatus(`${currentAction} successful!`, 'success');
+                await loadMarketData();
+                await loadUserPosition();
+            } catch (err) {
+                showStatus(`Error: ${err.reason || err.message}`, 'error');
+            } finally {
+                document.getElementById('actionBtn').disabled = false;
+            }
+        }
+
+        function showStatus(msg, type) {
+            const el = document.getElementById('status');
+            el.textContent = msg;
+            el.className = `show ${type}`;
+            setTimeout(() => el.className = '', 4000);
+        }
+
+        // Init
+        loadMarketData();
+        setInterval(loadMarketData, 30000);
+    </script>
+</body>
+</html>
